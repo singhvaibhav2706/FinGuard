@@ -6,7 +6,9 @@ services:
     name: finguard-api            # becomes https://finguard-api.onrender.com (or with a suffix if taken)
     runtime: python
     plan: free
-    region: singapore             # closest Render region to India
+    # US region on purpose: the Gemini API refuses calls from the Singapore servers
+    # ("User location is not supported"). Keep the Neon database in AWS us-east-1 (next door).
+    region: virginia
     rootDir: backend
     buildCommand: pip install --upgrade pip && pip install -r requirements.txt
     # 1) apply database migrations (safe to run every time: it only applies new ones)
