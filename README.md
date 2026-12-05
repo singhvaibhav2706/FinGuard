@@ -27,18 +27,25 @@
 
 Try the app live at https://fin-guard-bd85.vercel.app (create a free account; no real money is involved).
 
-<!--
-To add screenshots: save PNG files in a folder named "screenshots" at the top of the repository,
-then remove this comment block's markers so the table below becomes visible.
+
 
 | Dashboard | Budget |
 |---|---|
 | ![Dashboard](screenshots/dashboard.png) | ![Budget](screenshots/budget.png) |
 | **Reports** | **FinBot** |
 | ![Reports](screenshots/reports.png) | ![FinBot](screenshots/finbot.png) |
-| **Dark mode** | **Phone** |
-| ![Dark mode](screenshots/dark-mode.png) | ![Phone layout](screenshots/mobile.png) |
--->
+
+<table>
+  <tr>
+    <th>Light mode</th>
+    <th>Phone</th>
+  </tr>
+  <tr>
+    <td valign="middle"><img src="screenshots/light-mode.png" alt="FinGuard dashboard in light mode" width="560"></td>
+    <td align="center" valign="middle"><img src="screenshots/phone.jpg" alt="FinGuard dashboard on a phone" width="240"></td>
+  </tr>
+</table>
+
 
 ## How it is built
 
