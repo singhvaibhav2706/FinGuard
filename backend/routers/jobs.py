@@ -13,7 +13,8 @@ router = APIRouter(prefix="/jobs", tags=["Jobs (internal)"], include_in_schema=F
 
 @router.post("/{name}")
 def run_job(name: str, x_jobs_token: str = Header(default=""), db: Session = Depends(get_db)):
-    if not settings.JOBS_TOKEN or not hmac.compare_digest(x_jobs_token, settings.JOBS_TOKEN):
+    # Compare bytes in constant time (str comparison would raise on non-ASCII input).
+    if not settings.JOBS_TOKEN or not hmac.compare_digest(x_jobs_token.encode(), settings.JOBS_TOKEN.encode()):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Forbidden")
     job = JOBS.get(name)
     if job is None:

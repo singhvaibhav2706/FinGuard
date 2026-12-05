@@ -1,0 +1,47 @@
+# The "alarm clock" for FinGuard's background jobs. GitHub runs this on a schedule and it calls
+# the API, which does the work. Jobs are idempotent: running one twice never duplicates anything.
+#
+# Needs two repository secrets (GitHub -> Settings -> Secrets and variables -> Actions):
+#   FINGUARD_API_URL   e.g. https://finguard-api.onrender.com   (no trailing slash)
+#   FINGUARD_JOBS_TOKEN  the JOBS_TOKEN value from the Render dashboard
+name: Scheduled jobs
+
+on:
+  schedule:
+    - cron: "30 15 * * *"   # every day 15:30 UTC = 21:00 India: recurring entries, alerts, reminders
+    - cron: "30 14 * * 0"   # Sunday 14:30 UTC = 20:00 India: weekly AI summaries
+  workflow_dispatch:        # "Run workflow" button for a manual run
+    inputs:
+      job:
+        description: Which job to run
+        type: choice
+        options: [daily, weekly-ai]
+        default: daily
+
+permissions: {}
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Choose job
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "job=${{ inputs.job }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "30 14 * * 0" ]; then
+            echo "job=weekly-ai" >> "$GITHUB_OUTPUT"
+          else
+            echo "job=daily" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Call the API
+        env:
+          API_URL: ${{ secrets.FINGUARD_API_URL }}
+          JOBS_TOKEN: ${{ secrets.FINGUARD_JOBS_TOKEN }}
+        run: |
+          # The free Render service sleeps when idle; the first request wakes it (can take ~1 minute),
+          # so allow a long timeout and retry a few times.
+          curl --fail-with-body --silent --show-error --max-time 180 \
+               --retry 4 --retry-delay 30 --retry-all-errors \
+               -X POST "$API_URL/api/jobs/${{ steps.pick.outputs.job }}" \
+               -H "X-Jobs-Token: $JOBS_TOKEN"

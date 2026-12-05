@@ -6,7 +6,7 @@ place to look when configuring local development, tests or production.
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -54,6 +54,25 @@ class Settings(BaseSettings):
         elif v.startswith("postgresql://"):
             v = "postgresql+psycopg://" + v[len("postgresql://"):]
         return v
+
+    @model_validator(mode="after")
+    def production_safety(self):
+        """Refuse to start in production with settings that would lose data or weaken security.
+        Failing loudly at deploy time is better than discovering it after users lose data."""
+        if self.ENV != "production":
+            return self
+        problems = []
+        if self.is_sqlite:
+            problems.append("DATABASE_URL points to SQLite; the server disk is wiped on every deploy. Use PostgreSQL.")
+        if not self.COOKIE_SECURE:
+            problems.append("COOKIE_SECURE must be true (HTTPS-only refresh cookie).")
+        if self.ENABLE_SCHEDULER:
+            problems.append("ENABLE_SCHEDULER must be false; jobs are triggered by the external cron.")
+        if len(self.JOBS_TOKEN) < 32:
+            problems.append("JOBS_TOKEN must be set to a random value of at least 32 characters.")
+        if problems:
+            raise ValueError("Unsafe production configuration:\n- " + "\n- ".join(problems))
+        return self
 
     @property
     def cors_origins(self) -> list[str]:

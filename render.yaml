@@ -1,32 +1,44 @@
+# Render Blueprint for the FinGuard API.
+# Render -> New -> Blueprint -> pick this repository. Render reads this file and creates the service.
+# Values marked "sync: false" are secrets: Render asks you for them once, in its dashboard.
 services:
   - type: web
-    name: fingaurd-backend
+    name: finguard-api            # becomes https://finguard-api.onrender.com (or with a suffix if taken)
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn main:app --host 0.0.0.0 --port 8000
+    region: singapore             # closest Render region to India
     rootDir: backend
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    # 1) apply database migrations (safe to run every time: it only applies new ones)
+    # 2) start ONE Uvicorn worker: the rate limiter lives in memory, so one process keeps it exact.
+    # (Pre-deploy commands are a paid Render feature, so the migration runs here on the free plan.)
+    startCommand: alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    autoDeploy: true
     envVars:
-      - key: DATABASE_URL
-        value: sqlite:///./FinGuard.db
-      - key: SECRET_KEY
-        generateValue: true
-      - key: ALGORITHM
-        value: HS256
-      - key: ACCESS_TOKEN_EXPIRE_MINUTES
-        value: 10080
-      - key: OPENROUTER_API_KEY
+      - key: ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: "3.13"
+      - key: DATABASE_URL         # Neon connection string (direct, not "-pooler"), with ?sslmode=require
         sync: false
-      - key: FRONTEND_URL
-        value: https://fingaurd-frontend.onrender.com
-
-  - type: web
-    name: fingaurd-frontend
-    runtime: node
-    plan: free
-    buildCommand: npm install && npx vite build
-    startCommand: npm install -g serve && serve -s dist -l 3000
-    rootDir: frontend
-    envVars:
-      - key: VITE_API_BASE_URL
-        value: https://fingaurd-backend.onrender.com/api
+      - key: SECRET_KEY           # signs login tokens; Render generates a strong random value
+        generateValue: true
+      - key: JOBS_TOKEN           # shared with the GitHub Actions cron; copy it from Render into GitHub secrets
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: CORS_ORIGINS         # your Vercel URL, e.g. https://finguard.vercel.app
+        sync: false
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-flash-lite-latest
+      - key: ENABLE_SCHEDULER     # jobs are triggered by .github/workflows/jobs.yml instead
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DEFAULT_TIMEZONE
+        value: Asia/Kolkata

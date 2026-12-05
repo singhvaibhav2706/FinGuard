@@ -5,10 +5,10 @@ import { cleanup } from '@testing-library/react';
 afterEach(() => cleanup());
 
 // jsdom does not implement these browser APIs that Recharts / our UI touch.
-if (!window.matchMedia) {
+if (typeof window !== 'undefined' && !window.matchMedia) {
   window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
 }
-if (!window.ResizeObserver) {
+if (typeof window !== 'undefined' && !window.ResizeObserver) {
   window.ResizeObserver = class {
     observe() {}
     unobserve() {}

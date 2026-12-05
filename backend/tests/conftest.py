@@ -1,4 +1,9 @@
-"""Test setup: a throwaway SQLite database, a fixed 'today', and no real AI calls."""
+"""Test setup: a throwaway database, a fixed 'today', and no real AI calls.
+
+By default the tests use a temporary SQLite file. Set TEST_DATABASE_URL to run the same
+tests against PostgreSQL (CI does this), e.g. postgresql://postgres:postgres@localhost/finguard_test
+WARNING: every table in that database is dropped and recreated.
+"""
 import os
 import tempfile
 from datetime import date
@@ -6,7 +11,7 @@ from datetime import date
 _tmp = tempfile.mkdtemp(prefix="finguard-tests-")
 os.environ.update({
     "ENV": "test",
-    "DATABASE_URL": f"sqlite:///{_tmp}/test.db",
+    "DATABASE_URL": os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_tmp}/test.db",
     "SECRET_KEY": "test-secret-key-that-is-long-enough-1234567890",
     "AI_PROVIDER": "gemini",
     "GEMINI_API_KEY": "",

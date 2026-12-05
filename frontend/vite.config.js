@@ -14,15 +14,6 @@ export default defineConfig({
   },
   build: {
     sourcemap: false,
-    rollupOptions: {
-      output: {
-        // Keep the big chart library in its own cached file.
-        manualChunks(id) {
-          if (id.includes('node_modules/recharts') || id.includes('node_modules/d3-')) return 'charts';
-          return undefined;
-        },
-      },
-    },
   },
   test: {
     environment: 'jsdom',

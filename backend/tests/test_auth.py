@@ -107,3 +107,26 @@ def test_delete_account_removes_everything(client, auth):
     from models import Expense
     with SessionLocal() as db:
         assert db.query(Expense).count() == 0
+
+
+def test_production_refuses_unsafe_settings():
+    """ENV=production must not start with SQLite, insecure cookies, the in-process scheduler or no jobs token."""
+    import pytest
+    from pydantic import ValidationError
+
+    from core.config import Settings
+
+    base = {"ENV": "production", "SECRET_KEY": "x" * 40, "_env_file": None}
+    with pytest.raises(ValidationError) as exc:
+        Settings(**base, DATABASE_URL="sqlite:///./prod.db", COOKIE_SECURE=False, ENABLE_SCHEDULER=True, JOBS_TOKEN="")
+    msg = str(exc.value)
+    for fragment in ("SQLite", "COOKIE_SECURE", "ENABLE_SCHEDULER", "JOBS_TOKEN"):
+        assert fragment in msg
+    ok = Settings(**base, DATABASE_URL="postgres://u:p@db.example.com/fg?sslmode=require", COOKIE_SECURE=True,
+                  ENABLE_SCHEDULER=False, JOBS_TOKEN="j" * 40)
+    assert ok.DATABASE_URL.startswith("postgresql+psycopg://")
+
+
+def test_jobs_endpoint_rejects_non_ascii_token(client):
+    r = client.post("/api/jobs/daily", headers={"X-Jobs-Token": "töken".encode("utf-8")})
+    assert r.status_code == 403
