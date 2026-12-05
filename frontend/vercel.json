@@ -5,7 +5,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://finguard-api-nxse.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://finguard-api-dkqc.onrender.com/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
