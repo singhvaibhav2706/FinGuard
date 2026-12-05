@@ -66,10 +66,8 @@ FG_Rework/
 │   ├── src/components/      UI kit, layout, forms, charts
 │   ├── src/test/            29 Vitest tests
 │   └── vercel.json          /api forwarding, security headers, caching
-├── docs/                    audit, phase reports, deployment guide, technical reference
 ├── .github/workflows/       ci.yml (tests) and jobs.yml (scheduled jobs)
-├── render.yaml              how Render builds and starts the backend
-└── CHANGES_LOG.txt          every change, explained in plain language
+└── render.yaml              how Render builds and starts the backend
 ```
 
 ## Run it locally (Windows)
@@ -141,16 +139,9 @@ GitHub Actions runs the backend suite on **both SQLite and PostgreSQL 17** on ev
   - Gemini receives only computed figures, never your email or name.
   - Provider errors are logged with keys masked and are never shown to users.
 
-## Documentation
+## API documentation
 
-| Document | Contents |
-|---|---|
-| [docs/05_TECHNICAL_REFERENCE.md](docs/05_TECHNICAL_REFERENCE.md) | **Start here for the internals:** architecture, request flow, login and refresh, data model, money rules, alerts, AI pipeline, jobs, API, configuration, operations |
-| [docs/04_DEPLOYMENT.md](docs/04_DEPLOYMENT.md) | Step-by-step deployment to Neon, Render, Vercel and GitHub Actions; troubleshooting |
-| [docs/03_PHASE4_FRONTEND.md](docs/03_PHASE4_FRONTEND.md) | How the frontend was rebuilt and tested |
-| [docs/02_PHASE3_BACKEND.md](docs/02_PHASE3_BACKEND.md) | How the backend was rebuilt and tested |
-| [docs/01_AUDIT_REPORT.md](docs/01_AUDIT_REPORT.md) | Audit of the original app: every problem found |
-| [CHANGES_LOG.txt](CHANGES_LOG.txt) | Every change in plain language, plus "How FinGuard works, the simple version" |
+Run the backend locally and open http://localhost:8000/docs for the interactive API reference, which lists every endpoint with its inputs and outputs. It is switched off in production.
 
 ## Known limits
 
