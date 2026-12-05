@@ -23,6 +23,23 @@
 | **Account** | Onboarding, a profile and time-zone setting, change password (signs out other devices), and delete account with all its data. |
 | **UI** | Responsive from phones to desktops, light and dark theme, keyboard-accessible dialogs, and loading, empty and error states on every page. |
 
+## Screenshots
+
+Try the app live at https://fin-guard-bd85.vercel.app (create a free account; no real money is involved).
+
+<!--
+To add screenshots: save PNG files in a folder named "screenshots" at the top of the repository,
+then remove this comment block's markers so the table below becomes visible.
+
+| Dashboard | Budget |
+|---|---|
+| ![Dashboard](screenshots/dashboard.png) | ![Budget](screenshots/budget.png) |
+| **Reports** | **FinBot** |
+| ![Reports](screenshots/reports.png) | ![FinBot](screenshots/finbot.png) |
+| **Dark mode** | **Phone** |
+| ![Dark mode](screenshots/dark-mode.png) | ![Phone layout](screenshots/mobile.png) |
+-->
+
 ## How it is built
 
 ```mermaid
@@ -105,6 +122,41 @@ Open http://localhost:5173. Vite forwards `/api` to the backend, so no extra set
 - `python -m scripts.check_ai` (in `backend`) tests the Gemini key without printing it.
 - Set `ENABLE_SCHEDULER=true` in `backend/.env` to run the daily and weekly jobs inside the local server. Leave it `false` in production, where the jobs run differently.
 
+## Environment variables
+
+The backend reads its settings from environment variables: `backend/.env` locally, the hosting dashboard in production. `backend/.env.example` lists all of them with comments. The frontend needs none.
+
+| Variable | Local value | Production value |
+|---|---|---|
+| `ENV` | `development` | `production` (turns on the safety checks and hides `/docs`) |
+| `DATABASE_URL` | `sqlite:///./finguard.db` | PostgreSQL connection string with `?sslmode=require` |
+| `SECRET_KEY` | any 32+ random characters | a different 32+ random value (changing it logs everyone out) |
+| `COOKIE_SECURE` | `false` | `true` |
+| `CORS_ORIGINS` | `http://localhost:5173` | the frontend's URL, without a trailing slash |
+| `GEMINI_API_KEY` | optional | your Google AI Studio key |
+| `GEMINI_MODEL` | `gemini-flash-lite-latest` | same |
+| `AI_PROVIDER` | `gemini` | `gemini` (`openrouter` or `none` also possible) |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | empty | optional backup AI provider |
+| `JOBS_TOKEN` | empty | a 32+ character secret, shared with the scheduled-jobs workflow |
+| `ENABLE_SCHEDULER` | `false` (or `true` to run jobs locally) | `false` |
+| `DEFAULT_TIMEZONE` | `Asia/Kolkata` | same |
+
+Never commit a real `.env` file. It is listed in `.gitignore`.
+
+## Database
+
+- **Local:** SQLite, a single file (`backend/finguard.db`), with nothing to install.
+- **Production:** PostgreSQL 17. Any provider works; FinGuard uses Neon's free tier. Use the **direct** connection string (not the "pooled" one) and keep `sslmode=require`. `postgres://` and `postgresql://` URLs are both accepted.
+- **Tables are created and updated by Alembic migrations**, never by hand:
+  ```powershell
+  cd backend
+  alembic upgrade head                                  # create / update the tables
+  alembic revision --autogenerate -m "describe change"  # after editing models/
+  ```
+  The production server runs `alembic upgrade head` on every start.
+- **Money** is stored as exact decimals (`NUMERIC(12,2)`), not floating point.
+- **Deleting an account** deletes all of that user's data (`ON DELETE CASCADE`).
+
 ## Tests
 
 ```powershell
@@ -142,6 +194,51 @@ GitHub Actions runs the backend suite on **both SQLite and PostgreSQL 17** on ev
 ## API documentation
 
 Run the backend locally and open http://localhost:8000/docs for the interactive API reference, which lists every endpoint with its inputs and outputs. It is switched off in production.
+
+## Deploy your own copy
+
+You need free accounts on GitHub, [Neon](https://neon.tech), [Render](https://render.com) and [Vercel](https://vercel.com), plus a Gemini key from [Google AI Studio](https://aistudio.google.com/apikey).
+
+1. **GitHub:** push this repository. The **CI** workflow runs all tests on every push.
+2. **Database (Neon):** create a PostgreSQL 17 project in a **US region** (e.g. AWS US East 1). Under **Connect**, turn **Connection pooling off** and copy the connection string.
+3. **Backend (Render):**
+   - Choose **New → Blueprint** and pick the repository. Render reads `render.yaml`: Python 3.13, region `virginia`, migrations on start, health check `/api/health`, and auto-generated `SECRET_KEY` and `JOBS_TOKEN`.
+   - When asked, enter `DATABASE_URL` (the Neon string), `GEMINI_API_KEY`, and `CORS_ORIGINS` (use a placeholder until step 5).
+   - When the service is live, `https://<your-service>.onrender.com/api/health` should show `"status":"ok"`.
+4. **Frontend (Vercel):**
+   - In `frontend/vercel.json`, set the `/api/:path*` rewrite's `destination` to your Render URL, then commit and push.
+   - Choose **Add New → Project**, import the repository, set **Root Directory** to `frontend` (Vite is detected automatically), and deploy.
+5. **Connect them:** on Render, set `CORS_ORIGINS` to your Vercel URL (no trailing slash).
+6. **Scheduled jobs:**
+   - Under GitHub → Settings → Secrets and variables → Actions, add `FINGUARD_API_URL` (your Render URL) and `FINGUARD_JOBS_TOKEN` (the `JOBS_TOKEN` value from Render).
+   - Under Actions → **Scheduled jobs → Run workflow**, choose `daily` to test it. Afterwards the jobs run every day at 21:00 IST and on Sundays at 20:00 IST.
+
+**Why `/api` goes through Vercel:** the browser only ever talks to one domain. The login cookie therefore works even in browsers that block third-party cookies, and the Content-Security-Policy can forbid connections to any other domain.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| The backend won't start: "Unsafe production configuration" | A required production setting is missing or unsafe | The log lists each problem; correct it in the Render environment |
+| `/api/health` fails with a database error | Wrong `DATABASE_URL`, or the pooled host | Use the direct (non-`-pooler`) connection string with `sslmode=require` |
+| The first request takes about a minute | The free Render server was asleep | Expected on the free plan; a paid plan doesn't sleep |
+| Logged out on every page reload | The browser calls Render directly instead of `/api` on Vercel | Check the rewrite destination in `frontend/vercel.json` |
+| FinBot shows "Basic answer, AI unavailable" | The AI call failed | In the Render logs, search for `reason=`. "API key not valid": paste the key again. "User location is not supported": the backend must run in a supported region, such as the US. `status=429`: a quota limit; wait and retry. |
+| Scheduled job fails with 403 | The GitHub secret doesn't match `JOBS_TOKEN` | Copy the value from Render again, without spaces |
+| Blank page with a `Content-Security-Policy` error | The inline script in `frontend/index.html` was changed | Run `npm test`; it prints the new hash to put in `vercel.json` |
+| `alembic upgrade head` fails locally | An old `finguard.db` from an earlier schema | Delete `backend/finguard.db` (local test data only) and run it again |
+| `python -m scripts.check_ai` reports a failure | Missing or invalid `GEMINI_API_KEY` in `backend/.env` | Create or copy a key from Google AI Studio |
+
+## Future improvements
+
+- **Bank and UPI statement import** (CSV/PDF) with automatic categorisation, instead of manual entry only.
+- **Real-time alerts** with WebSockets or browser push notifications, instead of polling every minute.
+- **Scaling out:** move the rate limiter to Redis, run several backend instances, and run migrations as a pre-deploy step.
+- **Deploy only after CI passes**, instead of deploying every push.
+- **Shared budgets** for families or flatmates.
+- **More languages** (Hindi first) and multiple currencies.
+- **Goal-based savings plans** and reminders for bills and SIP dates.
+- **End-to-end browser tests** (e.g. Playwright) alongside the current unit and API tests.
 
 ## Known limits
 
