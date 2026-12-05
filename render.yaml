@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: fingaurd-backend
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port 8000
+    rootDir: backend
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:///./FinGuard.db
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: 10080
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: FRONTEND_URL
+        value: https://fingaurd-frontend.onrender.com
+
+  - type: web
+    name: fingaurd-frontend
+    runtime: node
+    plan: free
+    buildCommand: npm install && npx vite build
+    startCommand: npm install -g serve && serve -s dist -l 3000
+    rootDir: frontend
+    envVars:
+      - key: VITE_API_BASE_URL
+        value: https://fingaurd-backend.onrender.com/api

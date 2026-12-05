@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { fmtDateTime, inr, isoDate, parseDate, percent, rangePreset } from '../lib/format';
+import { validateAmount, validateEmail, validateNewPassword } from '../lib/validate';
+
+describe('inr', () => {
+  it('uses Indian digit grouping and no decimals by default', () => {
+    expect(inr(123456)).toBe('₹1,23,456');
+    expect(inr(1234567.4)).toBe('₹12,34,567');
+  });
+  it('shows paise only when exact and needed', () => {
+    expect(inr(99.5, { exact: true })).toBe('₹99.50');
+    expect(inr(100, { exact: true })).toBe('₹100');
+  });
+  it('handles empty and invalid values', () => {
+    expect(inr(null)).toBe('₹0');
+    expect(inr('abc')).toBe('₹0');
+    expect(inr(-500)).toBe('-₹500');
+  });
+});
+
+describe('dates', () => {
+  it('isoDate uses the LOCAL calendar day (bug B11)', () => {
+    // 00:30 local time must stay on the same calendar day, whatever the UTC offset is.
+    expect(isoDate(new Date(2026, 11, 6, 0, 30))).toBe('2026-12-06');
+    expect(isoDate(new Date(2026, 11, 6, 23, 59))).toBe('2026-12-06');
+  });
+  it('treats zone-less server timestamps as UTC', () => {
+    expect(parseDate('2026-12-06T10:00:00').getTime()).toBe(Date.UTC(2026, 11, 6, 10));
+    expect(parseDate('2026-12-06T10:00:00+00:00').getTime()).toBe(Date.UTC(2026, 11, 6, 10));
+    expect(parseDate('2026-12-06T10:00:00Z').getTime()).toBe(Date.UTC(2026, 11, 6, 10));
+    expect(fmtDateTime(null)).toBe('–');
+  });
+  it('builds date-range presets', () => {
+    const today = new Date(2026, 2, 15); // 15 March 2026
+    expect(rangePreset('this_month', today)).toEqual({ start: '2026-03-01', end: '2026-03-31' });
+    expect(rangePreset('last_month', today)).toEqual({ start: '2026-02-01', end: '2026-02-28' });
+    expect(rangePreset('last_30', today)).toEqual({ start: '2026-02-14', end: '2026-03-15' });
+    expect(rangePreset('all', today)).toEqual({ start: null, end: null });
+  });
+  it('formats percentages', () => {
+    expect(percent(12.345, 1)).toBe('12.3%');
+    expect(percent(null)).toBe('–');
+  });
+});
+
+describe('validation mirrors the backend rules', () => {
+  it('amounts', () => {
+    expect(validateAmount('')).toMatch(/required/);
+    expect(validateAmount('0')).toMatch(/greater than 0/);
+    expect(validateAmount('12.345')).toMatch(/2 decimals/);
+    expect(validateAmount('-5')).toBeTruthy();
+    expect(validateAmount('1e5')).toBeTruthy();
+    expect(validateAmount('250.50')).toBeNull();
+    expect(validateAmount('', { allowZero: true })).toBeNull();
+    expect(validateAmount('0', { allowZero: true })).toBeNull();
+  });
+  it('emails', () => {
+    expect(validateEmail('a@b.co')).toBeNull();
+    expect(validateEmail('nope')).toBeTruthy();
+  });
+  it('passwords', () => {
+    expect(validateNewPassword('short1')).toMatch(/8/);
+    expect(validateNewPassword('onlyletters')).toMatch(/letters and numbers/);
+    expect(validateNewPassword(' spaced123')).toMatch(/spaces/);
+    expect(validateNewPassword('a'.repeat(70) + '12345')).toMatch(/too long/);
+    expect(validateNewPassword('goodpass123')).toBeNull();
+  });
+});
