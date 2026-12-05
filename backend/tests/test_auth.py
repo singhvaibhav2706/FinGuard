@@ -128,5 +128,5 @@ def test_production_refuses_unsafe_settings():
 
 
 def test_jobs_endpoint_rejects_non_ascii_token(client):
-    r = client.post("/api/jobs/daily", headers={"X-Jobs-Token": "töken".encode("utf-8")})
+    r = client.post("/api/jobs/daily", headers={"X-Jobs-Token": "töken".encode()})
     assert r.status_code == 403
