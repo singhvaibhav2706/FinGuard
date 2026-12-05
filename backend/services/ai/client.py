@@ -6,6 +6,7 @@ so one small function serves both. Gemini is the primary provider; OpenRouter is
 fallback only if its key and model are configured.
 """
 import logging
+import re
 import time
 from dataclasses import dataclass
 
@@ -18,6 +19,24 @@ log = logging.getLogger(__name__)
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai"
 OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 RETRYABLE = {429, 500, 502, 503, 504}
+_KEY_LIKE = re.compile(r"(AIza[0-9A-Za-z_\-]{10,}|sk-[0-9A-Za-z_\-]{10,})")
+
+
+def _error_reason(resp: httpx.Response, api_key: str) -> str:
+    """Short, key-free reason from a provider error body, e.g. 'API key not valid...'.
+    Logged so a failed deploy can be diagnosed; never shown to users."""
+    try:
+        data = resp.json()
+        if isinstance(data, list) and data:
+            data = data[0]
+        err = data.get("error", data) if isinstance(data, dict) else data
+        reason = err.get("message") or err.get("status") if isinstance(err, dict) else str(err)
+    except ValueError:
+        reason = resp.text
+    reason = " ".join(str(reason or "").split())[:200]
+    if api_key:
+        reason = reason.replace(api_key, "[key]")
+    return _KEY_LIKE.sub("[key]", reason)
 
 
 class AIUnavailable(Exception):
@@ -60,8 +79,8 @@ def _call(provider: Provider, messages: list[dict], max_tokens: int, temperature
     resp = httpx.post(f"{provider.base_url}/chat/completions", json=body, headers=headers,
                       timeout=settings.AI_TIMEOUT_SECONDS)
     if resp.status_code != 200:
-        # Log status and a short, key-free snippet; never return provider errors to users.
-        raise httpx.HTTPStatusError(f"{provider.name} returned {resp.status_code}: {resp.text[:200]}",
+        # The caller logs the status and a key-free reason; provider errors never reach users.
+        raise httpx.HTTPStatusError(f"{provider.name} returned {resp.status_code}",
                                     request=resp.request, response=resp)
     data = resp.json()
     try:
@@ -89,7 +108,8 @@ def complete(messages: list[dict], max_tokens: int | None = None, temperature: f
                 return AIResult(text=text, model=provider.model, provider=provider.name)
             except httpx.HTTPStatusError as exc:
                 code = exc.response.status_code
-                log.warning("ai http error provider=%s status=%s attempt=%d", provider.name, code, attempt)
+                log.warning("ai http error provider=%s status=%s attempt=%d reason=%s", provider.name, code,
+                            attempt, _error_reason(exc.response, provider.api_key))
                 if code in RETRYABLE and attempt == 1:
                     time.sleep(1.5)
                     continue

@@ -150,3 +150,14 @@ def test_weekly_ai_job_creates_one_alert(client, auth, fake_ai):
         client.post("/api/jobs/weekly-ai", headers={"X-Jobs-Token": "test-jobs-token"})
     ai_alerts = [a for a in client.get("/api/alerts", headers=auth).json() if a["source"] == "ai"]
     assert len(ai_alerts) == 1
+
+
+def test_error_reason_is_logged_without_the_key():
+    key = "AIzaSyTESTKEY1234567890abcdef"
+    google = httpx.Response(400, json=[{"error": {"code": 400, "status": "INVALID_ARGUMENT",
+                                                  "message": f"API key not valid ({key}). Please pass a valid API key."}}])
+    reason = ai_client._error_reason(google, key)
+    assert reason.startswith("API key not valid") and key not in reason and "[key]" in reason
+    # another key-looking value that is not the configured one is masked too
+    assert "AIzaSyOTHER" not in ai_client._error_reason(httpx.Response(400, text="bad AIzaSyOTHERKEY123456789"), key)
+    assert ai_client._error_reason(httpx.Response(400, json={"error": {"status": "FAILED_PRECONDITION"}}), "") == "FAILED_PRECONDITION"
