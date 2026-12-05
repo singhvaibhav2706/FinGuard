@@ -1,350 +1,161 @@
-# # 🛡️ FinGuard
+# FinGuard
 
-An AI-powered personal finance management app built with **FastAPI** (Python) backend and **React** (Vite) frontend. Track expenses, manage budgets, get AI insights, and chat with FinBot — your personal finance assistant.
+**A personal finance app for India:** track expenses and income, set monthly budgets, get alerts before you overspend, and ask **FinBot** questions about your own money in plain English.
+
+**Live:** https://fin-guard-bd85.vercel.app
+
+> The backend runs on a free server that sleeps when unused. The first visit after a quiet period can take up to about 50 seconds.
 
 ---
 
-## 📁 Project Structure
+## Features
 
-```
-FinGuard/
-├── backend/                  # FastAPI Python backend
-│   ├── main.py               # App entry point, CORS, router setup
-│   ├── config.py             # Environment config (settings)
-│   ├── database.py           # SQLAlchemy DB setup (SQLite)
-│   ├── requirements.txt      # Python dependencies
-│   ├── .env                  # Backend environment variables
-│   ├── FinGuard.db       # SQLite database (auto-created)
-│   ├── models/               # SQLAlchemy ORM models
-│   │   ├── user.py
-│   │   ├── expense.py
-│   │   ├── budget.py
-│   │   ├── alert.py
-│   │   ├── investment.py
-│   │   └── chat_message.py
-│   ├── routers/              # API route handlers
-│   │   ├── auth.py           # Register / Login / Me
-│   │   ├── expenses.py       # CRUD for expenses
-│   │   ├── budgets.py        # Budget & category limits
-│   │   ├── reports.py        # Daily / Weekly / Monthly reports
-│   │   ├── alerts.py         # Alert management
-│   │   ├── chatbot.py        # FinBot chat endpoint
-│   │   └── users.py          # User profile management
-│   ├── schemas/              # Pydantic request/response schemas
-│   ├── services/             # Business logic
-│   │   ├── ai_service.py     # OpenRouter / Gemini AI calls
-│   │   ├── alert_service.py  # Rule-based & AI alert generation
-│   │   ├── report_service.py # Report aggregation logic
-│   │   └── scheduler.py      # APScheduler periodic jobs
-│   └── utils/
-│       ├── auth.py           # JWT creation & password hashing
-│       └── helpers.py        # Shared utility functions
-│
-└── frontend/                 # React + Vite frontend
-    ├── index.html
-    ├── package.json
-    ├── vite.config.js
-    ├── tailwind.config.js
-    ├── .env                  # Frontend environment variables
-    └── src/
-        ├── App.jsx           # Routes, auth pages, layout
-        ├── main.jsx          # React entry point
-        ├── api/
-        │   └── client.js     # Axios instance with JWT interceptor
-        ├── store/
-        │   └── useStore.js   # Zustand global state
-        ├── pages/
-        │   ├── Dashboard.jsx
-        │   ├── AddExpense.jsx
-        │   ├── Budget.jsx
-        │   ├── Reports.jsx
-        │   ├── Alerts.jsx
-        │   ├── Chatbot.jsx
-        │   ├── Profile.jsx
-        │   ├── Onboarding.jsx
-        │   ├── LoadingScreen.jsx
-        │   └── FAQ.jsx
-        ├── components/
-        │   ├── Layout/       # Sidebar, Navbar, MobileNav
-        │   ├── Cards/        # SummaryCard, BudgetProgressCard, etc.
-        │   ├── Charts/       # Recharts-based chart components
-        │   ├── FinBot.jsx
-        │   └── AlertBanner.jsx
-        └── utils/
-            ├── constants.js  # Categories, payment methods, user types
-            └── formatters.js # Currency, date formatting helpers
+| Area | What it does |
+|---|---|
+| **Expenses** | Add, edit, delete, search and filter by date, category, payment method and amount. Daily, weekly or monthly **recurring** entries are added automatically. |
+| **Income** | An income ledger (salary, freelance, …) so savings are real numbers, not guesses. Recurring income is supported. |
+| **Budgets** | A monthly budget, a daily estimate, a savings goal and per-category limits. One click copies last month's budget. |
+| **Dashboard** | Spent vs budget, safe-to-spend per day, a month-end estimate, a 0–100 financial health score with its reasons, and charts. |
+| **Alerts** | At 50%, 80% and 100% of the budget, at 80% and 100% of a category limit, for a pace warning, a high-spending day, an unusual expense, a savings goal at risk, and a reminder to log expenses. Each alert fires **once**. |
+| **Reports** | Daily, weekly, monthly, yearly or custom ranges with charts. **CSV export** and **Print / PDF**. |
+| **FinBot** | A chat assistant powered by Google Gemini. It answers **only from figures FinGuard computed**, so it can't invent numbers. If the AI is unavailable, it still replies with your key numbers. |
+| **AI insights** | A short monthly and weekly summary on the dashboard and in reports. It's cached until your numbers change. |
+| **Account** | Onboarding, a profile and time-zone setting, change password (signs out other devices), and delete account with all its data. |
+| **UI** | Responsive from phones to desktops, light and dark theme, keyboard-accessible dialogs, and loading, empty and error states on every page. |
+
+## How it is built
+
+```mermaid
+flowchart LR
+  U[Browser] -->|HTTPS| V["Vercel<br/>React app + security headers"]
+  V -->|"/api/* forwarded"| R["Render<br/>FastAPI backend (Python)"]
+  R -->|SQL over TLS| N[("Neon<br/>PostgreSQL")]
+  R -->|HTTPS| G["Google Gemini API"]
+  GH["GitHub Actions"] -->|"daily / weekly jobs"| R
+  GH -.->|"tests on every push"| GH
 ```
 
----
+| Part | Technology | Its job |
+|---|---|---|
+| Frontend | **React 19**, **Vite 8**, **Tailwind CSS**, React Router, TanStack Query, Zustand, Recharts, Axios | The screens. It shows numbers but never calculates money: every figure comes from the API. |
+| Backend | **FastAPI** (Python 3.13), **SQLAlchemy 2**, **Pydantic 2**, **Alembic** | Login, validation and **all** money calculations, alerts, reports and AI prompts. |
+| Database | **PostgreSQL 17** on **Neon** (SQLite for local development) | Stores users, expenses, incomes, budgets, alerts, chats and cached insights. Money is stored as exact decimals. |
+| AI | **Google Gemini** (OpenRouter as an optional backup) | Turns a computed fact sheet into friendly sentences. It never does the maths. |
+| Hosting | **Vercel** (frontend), **Render** (backend, US region), **Neon** (database) | All on free plans. |
+| Automation | **GitHub Actions** | Runs the tests on every push, and triggers the daily and weekly jobs. |
 
-## ✅ Prerequisites
+## Repository layout
 
-Make sure the following are installed on your machine before starting:
-
-| Tool | Version | Download |
-|------|---------|----------|
-| Python | 3.10 or higher | https://python.org |
-| Node.js | 18 or higher | https://nodejs.org |
-| npm | comes with Node.js | — |
-| Git | any | https://git-scm.com |
-
-> **Tip:** To check versions, run `python --version`, `node --version`, `npm --version` in your terminal.
-
----
-
-## ⚙️ Environment Setup
-
-### Backend `.env` — `FinGuard/backend/.env`
-
-```env
-DATABASE_URL=sqlite:///./FinGuard.db
-SECRET_KEY=your-super-secret-jwt-key-change-this-in-production
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=10080
-OPENROUTER_API_KEY=your-openrouter-api-key-here
-FRONTEND_URL=http://localhost:5173
+```
+FG_Rework/
+├── backend/                 FastAPI app
+│   ├── main.py              app setup, middleware (request id, security headers), routers
+│   ├── core/                settings, database, JWT and passwords, rate limiter, time helpers
+│   ├── models/              database tables (SQLAlchemy)
+│   ├── schemas/             request and response shapes plus validation (Pydantic)
+│   ├── routers/             HTTP endpoints only: no business logic
+│   ├── services/            business logic: finance maths, alerts, reports, recurring, jobs
+│   │   └── ai/              fact sheet, FinBot, insights, Gemini/OpenRouter client
+│   ├── alembic/             database migrations
+│   ├── scripts/check_ai.py  checks that the AI key works
+│   └── tests/               50 pytest tests
+├── frontend/                React app
+│   ├── src/lib/             api client (tokens and refresh), formatting, query cache
+│   ├── src/store/           session and UI state (Zustand)
+│   ├── src/pages/           one file per screen
+│   ├── src/components/      UI kit, layout, forms, charts
+│   ├── src/test/            29 Vitest tests
+│   └── vercel.json          /api forwarding, security headers, caching
+├── docs/                    audit, phase reports, deployment guide, technical reference
+├── .github/workflows/       ci.yml (tests) and jobs.yml (scheduled jobs)
+├── render.yaml              how Render builds and starts the backend
+└── CHANGES_LOG.txt          every change, explained in plain language
 ```
 
-**How to get the OpenRouter API Key:**
-1. Go to https://openrouter.ai
-2. Sign up / Log in
-3. Go to **Keys** → **Create Key**
-4. Copy the key and paste it as `OPENROUTER_API_KEY`
-5. The app uses `google/gemini-2.0-flash-lite-preview-02-05:free` (a free model — no billing required)
+## Run it locally (Windows)
 
-> ⚠️ **Important:** Change `SECRET_KEY` to a long random string before deploying. Never commit your real `.env` to GitHub.
+You need **Python 3.13** (newer versions also work) and **Node.js 22.12+**.
 
----
-
-### Frontend `.env` — `FinGuard/frontend/.env`
-
-```env
-VITE_API_BASE_URL=http://localhost:8000/api
+**1. Backend** (in a terminal):
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+copy .env.example .env
 ```
+Edit `backend/.env`:
+- Set `SECRET_KEY` to a long random value. Generate one with `python -c "import secrets;print(secrets.token_urlsafe(48))"`.
+- Optional: set `GEMINI_API_KEY` (from https://aistudio.google.com/apikey).
 
-This tells the React app where to find the backend. Keep it as-is for local development.
-
----
-
-## 🚀 Running the Project Locally
-
-Open **two terminal windows** — one for backend, one for frontend.
-
----
-
-### Terminal 1 — Backend (FastAPI)
-
-```bash
-# 1. Navigate to the backend folder
-cd FinGuard/backend
-
-# 2. Create a Python virtual environment
-python -m venv venv
-
-# 3. Activate the virtual environment
-# On Windows:
-venv\Scripts\activate
-# On Mac/Linux:
-source venv/bin/activate
-
-# 4. Install dependencies
-pip install -r requirements.txt
-
-# 5. Start the backend server
+Then:
+```powershell
+alembic upgrade head
 uvicorn main:app --reload
 ```
+The API runs at http://localhost:8000, and its interactive docs are at http://localhost:8000/docs.
 
-✅ Backend will be running at: **http://localhost:8000**
-
-You can view the interactive API docs at: **http://localhost:8000/docs**
-
----
-
-### Terminal 2 — Frontend (React + Vite)
-
-```bash
-# 1. Navigate to the frontend folder
-cd FinGuard/frontend
-
-# 2. Install Node.js dependencies
+**2. Frontend** (in a second terminal):
+```powershell
+cd frontend
 npm install
-
-# 3. Start the development server
 npm run dev
 ```
+Open http://localhost:5173. Vite forwards `/api` to the backend, so no extra settings are needed.
 
-✅ Frontend will be running at: **http://localhost:5173**
+**Optional checks:**
+- `python -m scripts.check_ai` (in `backend`) tests the Gemini key without printing it.
+- Set `ENABLE_SCHEDULER=true` in `backend/.env` to run the daily and weekly jobs inside the local server. Leave it `false` in production, where the jobs run differently.
 
----
+## Tests
 
-## 🖥️ Using the App
-
-### Step 1 — Register
-Go to **http://localhost:5173/register** and create a new account with your name, email, and password (minimum 6 characters).
-
-### Step 2 — Onboarding
-After registering, you'll be taken to the **Onboarding wizard**. Fill in:
-- Your **user type** (Student / Professional / Businessman / General)
-- Your **monthly income**
-- Your **monthly budget** target
-- Your **daily spending estimate**
-- Your **savings goal**
-
-### Step 3 — Dashboard
-The dashboard shows:
-- **Summary cards** — today's spending, monthly total, budget remaining, savings
-- **AI Insights card** — spending forecast and personalized tips
-- **Recent expenses** list
-- **Budget progress** bar
-
-### Step 4 — Add Expenses
-Click **Add Expense** in the sidebar to log a new expense:
-- Enter the amount (₹)
-- Select a **category** (Food, Transport, Entertainment, Shopping, Health, Education, Rent, Investment, Other)
-- Choose a **payment method** (Cash, UPI, Card, Net Banking)
-- Add an optional **note**
-- The AI will automatically detect if the expense is unusually high compared to your average
-
-### Step 5 — Budget Management
-Go to **Budget** to:
-- Set your monthly budget for the current month
-- Add **category limits** (e.g., max ₹3000 on Food)
-- View how much you've used vs. your limits
-
-### Step 6 — Reports
-Go to **Reports** to view:
-- **Daily Report** — hourly spending breakdown with bar chart
-- **Weekly Report** — day-by-day breakdown for the current week
-- **Monthly Report** — full month trend with a line chart
-- Each report includes an **AI-generated summary** with insights and suggestions
-
-### Step 7 — FinBot (AI Chatbot)
-Go to **Chatbot** to chat with FinBot — your personal finance assistant.
-- FinBot has access to your last 30 days of financial data
-- Ask things like:
-  - *"How much did I spend on food this month?"*
-  - *"Am I going to exceed my budget?"*
-  - *"Where can I cut back?"*
-  - *"What's my biggest expense category?"*
-
-### Step 8 — Alerts
-Go to **Alerts** to view:
-- **Rule-based alerts** — triggered when you hit 70% of your budget, exceed category limits, etc.
-- **AI alerts** — generated when the AI detects unusual spending spikes
-- You can mark alerts as read or dismiss them
-
-### Step 9 — Profile
-Go to **Profile** to:
-- Update your name, user type, income, budget, daily estimate, and savings goal
-- Log out of your account
-
----
-
-## 📦 Expense Categories
-
-| Category | Icon |
-|----------|------|
-| Food | 🍔 |
-| Transport | 🚗 |
-| Entertainment | 🎬 |
-| Shopping | 🛍️ |
-| Health | 🏥 |
-| Education | 📚 |
-| Rent | 🏠 |
-| Investment | 📈 |
-| Other | 📦 |
-
----
-
-## 🤖 AI Features Summary
-
-| Feature | Where | Description |
-|---------|-------|-------------|
-| **Report Summary** | Reports page | AI analyzes your spending and gives a personalized written summary |
-| **Spending Forecast** | Dashboard | Predicts your end-of-month spending based on current pace |
-| **Weekly Tips** | Dashboard | 3 personalized money-saving tips based on your week |
-| **Anomaly Detection** | Add Expense | Alerts you if a new expense is unusually high (3× your average in that category) |
-| **AI Alerts** | Alerts page | Flags unusual patterns like weekend overspending or sudden spikes |
-| **FinBot Chat** | Chatbot page | Conversational AI with full access to your financial data |
-
-All AI features use **OpenRouter** with the free **Gemini 2.0 Flash** model.
-
----
-
-## 🔧 Common Issues & Fixes
-
-### ❌ `ModuleNotFoundError` on backend start
-Make sure you activated your virtual environment before running uvicorn:
-```bash
-venv\Scripts\activate   # Windows
-source venv/bin/activate  # Mac/Linux
+```powershell
+cd backend;  python -m pytest;  python -m ruff check .
+cd frontend; npm test;          npm run lint;  npm run build
 ```
 
-### ❌ Frontend shows "Network Error" or can't reach backend
-- Make sure the backend is running on port 8000
-- Check that `VITE_API_BASE_URL=http://localhost:8000/api` is set in `frontend/.env`
+| Suite | What it covers |
+|---|---|
+| Backend (50) | Auth and token revocation, users can't see each other's data, expenses and filters, recurring entries, budget maths, reports, CSV safety, alerts firing once, jobs, the AI fact sheet and fallbacks, key masking in logs, migrations |
+| Frontend (29) | Formatting, the API client's refresh logic, components, and the security header configuration in `vercel.json` |
 
-### ❌ AI features show "AI analysis temporarily unavailable"
-- Your `OPENROUTER_API_KEY` in `backend/.env` is missing or invalid
-- Get a free key at https://openrouter.ai
+GitHub Actions runs the backend suite on **both SQLite and PostgreSQL 17** on every push, plus frontend lint, tests, build and a dependency audit.
 
-### ❌ `bcrypt` version conflict
-If you see bcrypt errors, install the pinned version:
-```bash
-pip install bcrypt==4.0.1
-```
+## Security in short
 
-### ❌ Port already in use
-If port 8000 is taken, run uvicorn on a different port:
-```bash
-uvicorn main:app --reload --port 8001
-```
-Then update `frontend/.env` to `VITE_API_BASE_URL=http://localhost:8001/api`
+- **Passwords:** hashed with bcrypt, never stored as plain text.
+- **Sessions:**
+  - A short **access token** (30 minutes) is kept only in memory.
+  - A **refresh token** (7 days) sits in an **httpOnly cookie**, which JavaScript can't read.
+  - Logging out or changing the password invalidates all of the user's older tokens.
+- **Data isolation:** every query is limited to the logged-in user, and another user's record returns 404.
+- **Rate limits:** on login, registration, password change, FinBot and AI insights.
+- **Website protection:**
+  - A **Content-Security-Policy** allows only FinGuard's own scripts.
+  - Pages can't be framed, which prevents clickjacking.
+  - HTTPS is enforced (HSTS).
+- **Secrets:**
+  - They live only in the hosting dashboards. `.env` files are never committed.
+  - The production server **refuses to start** with unsafe settings (SQLite, insecure cookies, missing job token).
+- **AI:**
+  - Gemini receives only computed figures, never your email or name.
+  - Provider errors are logged with keys masked and are never shown to users.
 
----
+## Documentation
 
-## 🏗️ Building for Production
+| Document | Contents |
+|---|---|
+| [docs/05_TECHNICAL_REFERENCE.md](docs/05_TECHNICAL_REFERENCE.md) | **Start here for the internals:** architecture, request flow, login and refresh, data model, money rules, alerts, AI pipeline, jobs, API, configuration, operations |
+| [docs/04_DEPLOYMENT.md](docs/04_DEPLOYMENT.md) | Step-by-step deployment to Neon, Render, Vercel and GitHub Actions; troubleshooting |
+| [docs/03_PHASE4_FRONTEND.md](docs/03_PHASE4_FRONTEND.md) | How the frontend was rebuilt and tested |
+| [docs/02_PHASE3_BACKEND.md](docs/02_PHASE3_BACKEND.md) | How the backend was rebuilt and tested |
+| [docs/01_AUDIT_REPORT.md](docs/01_AUDIT_REPORT.md) | Audit of the original app: every problem found |
+| [CHANGES_LOG.txt](CHANGES_LOG.txt) | Every change in plain language, plus "How FinGuard works, the simple version" |
 
-### Backend
-Deploy using a production ASGI server like **Gunicorn**:
-```bash
-pip install gunicorn
-gunicorn main:app -w 4 -k uvicorn.workers.UvicornWorker
-```
+## Known limits
 
-### Frontend
-Build the static files:
-```bash
-cd frontend
-npm run build
-# Output will be in frontend/dist/
-```
-Deploy the `dist/` folder to any static host (Netlify, Vercel, Nginx, etc.).
-
-> ⚠️ Before deploying, update `FRONTEND_URL` in `backend/.env` and `VITE_API_BASE_URL` in `frontend/.env` to your real domain URLs.
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Backend Framework | FastAPI |
-| Database | SQLite via SQLAlchemy ORM |
-| Auth | JWT (python-jose) + bcrypt |
-| AI / LLM | OpenRouter API (Gemini 2.0 Flash) |
-| Scheduler | APScheduler |
-| Frontend Framework | React 18 + Vite |
-| Styling | Tailwind CSS |
-| State Management | Zustand |
-| HTTP Client | Axios |
-| Charts | Recharts |
-| Icons | Lucide React |
-| Toasts | React Hot Toast |
-| Date Handling | date-fns |
-
----
-
-## 📄 License
-
-This project is for personal/educational use. Feel free to modify and extend it as needed.
+- **Free hosting:** the backend sleeps after about 15 minutes idle.
+- **Gemini region:** the backend must run in a region where Google offers the free Gemini API. It runs in Render's US (Virginia) region, because Singapore was refused.
+- **Single instance:** the rate limiter lives in memory, so the app is designed for **one** backend instance.
+- **No bank import:** expenses and income are entered by hand.
+- **Not financial advice:** FinBot's answers explain your own numbers and are not financial advice.
