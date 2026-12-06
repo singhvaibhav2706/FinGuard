@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { maxEntryDate, validateEntryDate } from '../lib/validate';
-import { fmtDateTime, inr, isoDate, parseDate, percent, rangePreset } from '../lib/format';
+import { fmtDateTime, greetingFor, inr, isoDate, parseDate, percent, rangePreset } from '../lib/format';
 import { validateAmount, validateEmail, validateNewPassword } from '../lib/validate';
 
 describe('inr', () => {
@@ -87,5 +87,26 @@ describe('entry dates (today or earlier)', () => {
     expect(maxEntryDate(null, today)).toBe('2026-12-15');
     expect(maxEntryDate('2026-12-01', today)).toBe('2026-12-15');
     expect(maxEntryDate('2026-12-20', today)).toBe('2026-12-20');
+  });
+});
+
+describe('greetingFor (device local time)', () => {
+  // new Date(y, m, d, h, min) is in the device's own time zone, like the real app.
+  const at = (h, min = 0) => greetingFor(new Date(2026, 11, 7, h, min));
+
+  it('says good night late at night instead of good morning', () => {
+    expect(at(4, 25)).toBe('Good night'); // the screenshot that showed the bug
+    expect(at(0, 0)).toBe('Good night');
+    expect(at(22, 0)).toBe('Good night');
+    expect(at(4, 59)).toBe('Good night');
+  });
+
+  it('uses morning, afternoon and evening at the right hours', () => {
+    expect(at(5, 0)).toBe('Good morning');
+    expect(at(11, 59)).toBe('Good morning');
+    expect(at(12, 0)).toBe('Good afternoon');
+    expect(at(16, 59)).toBe('Good afternoon');
+    expect(at(17, 0)).toBe('Good evening');
+    expect(at(21, 59)).toBe('Good evening');
   });
 });

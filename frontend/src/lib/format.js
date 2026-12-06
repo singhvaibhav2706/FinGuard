@@ -30,6 +30,19 @@ export function percent(value, digits = 0) {
  * (Never use toISOString() for this: it converts to UTC, which is "yesterday" before
  * 5:30 AM in India. That was bug B11 in the old app.)
  */
+/**
+ * Greeting for the time on the user's DEVICE (getHours() uses the phone/computer's own clock
+ * and time zone). Night has its own greeting: before, every hour until noon said
+ * "Good morning", even at 1 am.
+ */
+export function greetingFor(now = new Date()) {
+  const h = now.getHours();
+  if (h >= 5 && h < 12) return 'Good morning';
+  if (h >= 12 && h < 17) return 'Good afternoon';
+  if (h >= 17 && h < 22) return 'Good evening';
+  return 'Good night';
+}
+
 export function isoDate(date = new Date()) {
   return format(date, 'yyyy-MM-dd');
 }

@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDownRight, ArrowUpRight, CalendarClock, PiggyBank, Plus, Receipt, Target, TrendingUp, Wallet } from 'lucide-react';
 import { api } from '../lib/api';
-import { fmtDate, inr, monthName, PAYMENT_LABELS, percent, toneForPercent } from '../lib/format';
+import { PAYMENT_LABELS, fmtDate, greetingFor, inr, monthName, percent, toneForPercent } from '../lib/format';
 import { useAuth } from '../store/auth';
 import { useUI } from '../store/ui';
 import { Badge, CategoryDot, PageHeader, ProgressBar, StatCard } from '../components/ui/Display';
@@ -14,13 +14,6 @@ import { CardSkeleton, EmptyState, ErrorState, Skeleton } from '../components/ui
 import { Button } from '../components/ui/Button';
 import { CategoryDonut, IncomeExpenseBars } from '../components/charts/Charts';
 import { InsightCard } from '../components/dashboard/InsightCard';
-
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
-}
 
 function DashboardSkeleton() {
   return (
@@ -145,7 +138,7 @@ export default function Dashboard() {
 
   const header = (
     <PageHeader
-      title={`${greeting()}, ${user?.name?.split(' ')[0] || 'there'}`}
+      title={`${greetingFor()}, ${user?.name?.split(' ')[0] || 'there'}`}
       description={data ? `Here is where you stand on ${fmtDate(data.today, 'EEEE, d MMMM')}.` : 'Your money at a glance.'}
     />
   );
