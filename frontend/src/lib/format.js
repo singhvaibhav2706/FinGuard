@@ -32,15 +32,14 @@ export function percent(value, digits = 0) {
  */
 /**
  * Greeting for the time on the user's DEVICE (getHours() uses the phone/computer's own clock
- * and time zone). Night has its own greeting: before, every hour until noon said
- * "Good morning", even at 1 am.
+ * and time zone). Morning starts at 05:00; before that it is still the evening, so 1 am
+ * says "Good evening" (before this fix, every hour until noon said "Good morning").
  */
 export function greetingFor(now = new Date()) {
   const h = now.getHours();
   if (h >= 5 && h < 12) return 'Good morning';
   if (h >= 12 && h < 17) return 'Good afternoon';
-  if (h >= 17 && h < 22) return 'Good evening';
-  return 'Good night';
+  return 'Good evening'; // 17:00 to 04:59, including late night
 }
 
 export function isoDate(date = new Date()) {

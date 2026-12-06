@@ -94,11 +94,11 @@ describe('greetingFor (device local time)', () => {
   // new Date(y, m, d, h, min) is in the device's own time zone, like the real app.
   const at = (h, min = 0) => greetingFor(new Date(2026, 11, 7, h, min));
 
-  it('says good night late at night instead of good morning', () => {
-    expect(at(4, 25)).toBe('Good night'); // the screenshot that showed the bug
-    expect(at(0, 0)).toBe('Good night');
-    expect(at(22, 0)).toBe('Good night');
-    expect(at(4, 59)).toBe('Good night');
+  it('says good evening late at night instead of good morning', () => {
+    expect(at(4, 25)).toBe('Good evening'); // the screenshot that showed the bug
+    expect(at(0, 0)).toBe('Good evening');
+    expect(at(23, 30)).toBe('Good evening');
+    expect(at(4, 59)).toBe('Good evening');
   });
 
   it('uses morning, afternoon and evening at the right hours', () => {
