@@ -2,6 +2,8 @@
  * Client-side checks give instant feedback. The backend validates everything again;
  * these only exist so the user does not have to wait for a round trip.
  */
+import { isoDate } from './format';
+
 export function validateAmount(value, { allowZero = false, label = 'Amount' } = {}) {
   const s = String(value ?? '').trim();
   if (!s) return allowZero ? null : `${label} is required`;
@@ -29,6 +31,23 @@ export function validateNewPassword(value) {
 }
 
 /** Returns only the keys that have an error. */
+/**
+ * Money can be recorded for today or earlier, never for a future day (the backend enforces the
+ * same rule in the user's time zone). `original` lets an existing entry keep the date it already
+ * has, so an old entry is never blocked from being edited.
+ * Dates are 'yyyy-MM-dd' strings, which compare correctly as text.
+ */
+export function validateEntryDate(value, original = null, today = isoDate()) {
+  if (!value) return 'Choose a date';
+  if (value > today && value !== original) return "Date can't be in the future";
+  return null;
+}
+
+/** The latest date the calendar may offer: today, or an entry's existing later date. */
+export function maxEntryDate(original = null, today = isoDate()) {
+  return original && original > today ? original : today;
+}
+
 export function collectErrors(checks) {
   const out = {};
   for (const [key, msg] of Object.entries(checks)) if (msg) out[key] = msg;

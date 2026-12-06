@@ -1,5 +1,6 @@
 """Small helpers shared by the CRUD routers."""
 import math
+from datetime import date
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select
@@ -13,6 +14,15 @@ def get_owned(db: Session, model, obj_id: int, user_id: int, label: str):
     if obj is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"{label} not found")
     return obj
+
+
+def ensure_not_future(value: date | None, today: date, field: str) -> None:
+    """Money can only be recorded for today or earlier. "Today" is the USER's date (their time
+    zone), so someone in India adding an expense at 00:30 is not refused because the server's
+    clock still says yesterday. A future date would count in totals and alerts too early."""
+    if value is not None and value > today:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            [{"loc": ["body", field], "msg": "Date can't be in the future", "type": "value_error"}])
 
 
 def paginate(db: Session, stmt, page: int, page_size: int) -> dict:

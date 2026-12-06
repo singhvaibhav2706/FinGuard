@@ -11,7 +11,7 @@ from core.database import get_db
 from core.deps import get_current_user, get_user_today
 from core.timeutils import month_bounds, week_bounds
 from models import Expense, User
-from routers._crud import get_owned, paginate
+from routers._crud import ensure_not_future, get_owned, paginate
 from schemas.common import ExpenseCategory, Page, PaymentMethod
 from schemas.expense import ExpenseIn, ExpenseOut, ExpenseSort, ExpenseUpdateIn
 from services import alert_service
@@ -98,6 +98,7 @@ def expense_summary(user: User = Depends(get_current_user), today: date = Depend
 @router.post("", response_model=ExpenseOut, status_code=status.HTTP_201_CREATED)
 def create_expense(data: ExpenseIn, user: User = Depends(get_current_user), today: date = Depends(get_user_today),
                    db: Session = Depends(get_db)):
+    ensure_not_future(data.expense_date, today, "expense_date")
     expense = Expense(user_id=user.id, **data.model_dump())
     db.add(expense)
     db.commit()
@@ -115,6 +116,7 @@ def update_expense(expense_id: int, data: ExpenseUpdateIn, user: User = Depends(
                    today: date = Depends(get_user_today), db: Session = Depends(get_db)):
     expense = get_owned(db, Expense, expense_id, user.id, "Expense")
     changes = data.model_dump(exclude_unset=True)
+    ensure_not_future(changes.get("expense_date"), today, "expense_date")  # only if the date is being changed
     if expense.recurrence_source_id is not None and changes.get("is_recurring"):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
                             "This entry was generated from a recurring expense; edit the original instead")

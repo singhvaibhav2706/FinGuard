@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { maxEntryDate, validateEntryDate } from '../lib/validate';
 import { fmtDateTime, inr, isoDate, parseDate, percent, rangePreset } from '../lib/format';
 import { validateAmount, validateEmail, validateNewPassword } from '../lib/validate';
 
@@ -64,5 +65,27 @@ describe('validation mirrors the backend rules', () => {
     expect(validateNewPassword(' spaced123')).toMatch(/spaces/);
     expect(validateNewPassword('a'.repeat(70) + '12345')).toMatch(/too long/);
     expect(validateNewPassword('goodpass123')).toBeNull();
+  });
+});
+
+describe('entry dates (today or earlier)', () => {
+  const today = '2026-12-15';
+
+  it('accepts today and past days, refuses future days', () => {
+    expect(validateEntryDate('2026-12-15', null, today)).toBeNull();
+    expect(validateEntryDate('2026-11-30', null, today)).toBeNull();
+    expect(validateEntryDate('2026-12-16', null, today)).toBe("Date can't be in the future");
+    expect(validateEntryDate('', null, today)).toBe('Choose a date');
+  });
+
+  it('lets an existing entry keep its own (older-rule) future date, but not pick another', () => {
+    expect(validateEntryDate('2026-12-20', '2026-12-20', today)).toBeNull();
+    expect(validateEntryDate('2026-12-21', '2026-12-20', today)).toBe("Date can't be in the future");
+  });
+
+  it('limits the calendar to today (or the entry\'s existing later date)', () => {
+    expect(maxEntryDate(null, today)).toBe('2026-12-15');
+    expect(maxEntryDate('2026-12-01', today)).toBe('2026-12-15');
+    expect(maxEntryDate('2026-12-20', today)).toBe('2026-12-20');
   });
 });

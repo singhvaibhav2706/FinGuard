@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { api, errorMessage } from '../../lib/api';
 import { invalidateFinanceData } from '../../lib/queryClient';
 import { isoDate } from '../../lib/format';
-import { collectErrors, validateAmount } from '../../lib/validate';
+import { collectErrors, maxEntryDate, validateAmount, validateEntryDate } from '../../lib/validate';
 import { useMeta } from '../../hooks/useMeta';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
@@ -39,7 +39,7 @@ export function IncomeDialog({ income, onClose }) {
     e.preventDefault();
     const errs = collectErrors({
       amount: validateAmount(form.amount),
-      income_date: form.income_date ? null : 'Choose a date',
+      income_date: validateEntryDate(form.income_date, income?.income_date),
     });
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -74,7 +74,7 @@ export function IncomeDialog({ income, onClose }) {
     >
       <form id="income-form" onSubmit={submit} noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input label="Amount" prefix="₹" inputMode="decimal" placeholder="0.00" value={form.amount} onChange={set('amount')} error={errors.amount} required />
-        <Input label="Date received" type="date" value={form.income_date} onChange={set('income_date')} error={errors.income_date} required />
+        <Input label="Date received" type="date" value={form.income_date} max={maxEntryDate(income?.income_date)} onChange={set('income_date')} error={errors.income_date} required />
         <Select className="sm:col-span-2" label="Source" value={form.source} onChange={set('source')}>
           {(meta?.income_sources || ['Salary']).map((s) => (
             <option key={s} value={s}>

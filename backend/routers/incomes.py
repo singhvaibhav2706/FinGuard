@@ -6,9 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from core.database import get_db
-from core.deps import get_current_user
+from core.deps import get_current_user, get_user_today
 from models import Income, User
-from routers._crud import get_owned, paginate
+from routers._crud import ensure_not_future, get_owned, paginate
 from schemas.common import IncomeSource, Page
 from schemas.income import IncomeIn, IncomeOut, IncomeUpdateIn
 
@@ -41,7 +41,9 @@ def list_incomes(
 
 
 @router.post("", response_model=IncomeOut, status_code=status.HTTP_201_CREATED)
-def create_income(data: IncomeIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_income(data: IncomeIn, user: User = Depends(get_current_user), today: date = Depends(get_user_today),
+                  db: Session = Depends(get_db)):
+    ensure_not_future(data.income_date, today, "income_date")
     income = Income(user_id=user.id, **data.model_dump())
     db.add(income)
     db.commit()
@@ -55,9 +57,10 @@ def get_income(income_id: int, user: User = Depends(get_current_user), db: Sessi
 
 @router.patch("/{income_id}", response_model=IncomeOut)
 def update_income(income_id: int, data: IncomeUpdateIn, user: User = Depends(get_current_user),
-                  db: Session = Depends(get_db)):
+                  today: date = Depends(get_user_today), db: Session = Depends(get_db)):
     income = get_owned(db, Income, income_id, user.id, "Income")
     changes = data.model_dump(exclude_unset=True)
+    ensure_not_future(changes.get("income_date"), today, "income_date")  # only if the date is being changed
     if income.recurrence_source_id is not None and changes.get("is_recurring"):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
                             "This entry was generated from a recurring income; edit the original instead")

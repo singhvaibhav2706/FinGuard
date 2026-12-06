@@ -8,7 +8,7 @@ import toast from 'react-hot-toast';
 import { api, errorMessage } from '../../lib/api';
 import { invalidateFinanceData } from '../../lib/queryClient';
 import { isoDate, PAYMENT_LABELS } from '../../lib/format';
-import { collectErrors, validateAmount } from '../../lib/validate';
+import { collectErrors, maxEntryDate, validateAmount, validateEntryDate } from '../../lib/validate';
 import { useMeta } from '../../hooks/useMeta';
 import { useUI } from '../../store/ui';
 import { Modal } from '../ui/Modal';
@@ -59,7 +59,7 @@ export function ExpenseForm({ expense, onClose }) {
     const errs = collectErrors({
       amount: validateAmount(form.amount),
       category: form.category ? null : 'Choose a category',
-      expense_date: form.expense_date ? null : 'Choose a date',
+      expense_date: validateEntryDate(form.expense_date, expense?.expense_date),
     });
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -100,7 +100,7 @@ export function ExpenseForm({ expense, onClose }) {
     >
       <form id="expense-form" onSubmit={submit} noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Input label="Amount" prefix="₹" inputMode="decimal" placeholder="0.00" value={form.amount} onChange={set('amount')} error={errors.amount} required />
-        <Input label="Date" type="date" value={form.expense_date} onChange={set('expense_date')} error={errors.expense_date} required />
+        <Input label="Date" type="date" value={form.expense_date} max={maxEntryDate(expense?.expense_date)} onChange={set('expense_date')} error={errors.expense_date} required />
         <Select
           label="Category"
           value={form.category}
